@@ -1,0 +1,11 @@
+﻿services:
+  google-voice-ping:
+    build: .
+    container_name: text-eric-google-quarterly
+    env_file:
+      - .env
+    environment:
+      TZ: America/New_York
+      RUN_AT: "${RUN_AT:-13:00,19:00}"
+    restart: unless-stopped
+

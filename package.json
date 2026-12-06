@@ -1,0 +1,14 @@
+{
+  "name": "text-eric-google-quarterly",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Daily SMS ping to keep Google Voice number active.",
+  "scripts": {
+    "start": "node src/index.js",
+    "ping-now": "node src/index.js --now"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

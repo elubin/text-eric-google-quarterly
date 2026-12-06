@@ -1,0 +1,12 @@
+﻿---
+services:
+  google-voice-ping:
+    image: ghcr.io/elubin/text-eric-google-quarterly:latest
+    container_name: text-eric-google-quarterly
+    env_file:
+      - /path/to/text-eric-google-quarterly/.env
+    environment:
+      - TZ=America/New_York
+      - RUN_AT=13:00,19:00
+    restart: unless-stopped
+
