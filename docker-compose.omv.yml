@@ -1,15 +1,19 @@
 ﻿---
+# OMV Compose: env on SMB share (same pattern as el-tennis-booker).
+# Edit paths if your shared folder name differs.
 services:
   google-voice-ping:
     image: ghcr.io/elubin/text-eric-google-quarterly:latest
     container_name: text-eric-google-quarterly
     env_file:
-      - .env
+      - /srv/dev-disk-by-uuid-6373d483-5401-48d3-bc9c-7c13a456d002/Network-Share/text-eric-google-quarterly/.env
     environment:
       - TZ=America/New_York
-      - RUN_AT=13:00,19:00
+      - QUARTERLY_MONTHS=1,4,7,10
+      - QUARTERLY_DAY_OF_MONTH=1
+      - RUN_AT=13:00
       - WEB_PORT=8891
+      - WEB_UI_ENABLED=1
     ports:
       - "8891:8891"
     restart: unless-stopped
-

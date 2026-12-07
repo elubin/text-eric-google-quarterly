@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { startDailySchedule, describeSchedule } from "./schedule.js";
+import { startSchedule, describeSchedule } from "./schedule.js";
 import { runWithRetries } from "./run-daily-ping.js";
 import { log, logSection } from "./logger.js";
 import { startWebServer } from "./web.js";
@@ -27,10 +27,10 @@ async function main() {
   requireApiKey();
   const runNow = process.argv.includes("--now") || process.env.RUN_PING_NOW === "1";
 
-  logSection("google-voice daily SMS ping");
+  logSection("google-voice quarterly SMS ping");
   const sched = describeSchedule();
   log(`Timezone: ${sched.timeZone}`);
-  log(`Runs daily at: ${sched.dailyAt}`);
+  log(`Schedule: ${sched.scheduleSummary} (${sched.timeZone})`);
   log(`SMS URL: ${process.env.SMS_PING_URL || "https://www.bocatennisladder.com/api/sms/ping"}`);
 
   if (runNow) {
@@ -41,7 +41,7 @@ async function main() {
   startWebServer();
 
   log(`Next run: ${sched.nextRunLabel} (${sched.nextRun}). Polling every 10s.`);
-  await startDailySchedule(runDailyJob);
+  await startSchedule(runDailyJob);
 }
 
 const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];

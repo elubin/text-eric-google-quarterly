@@ -1,6 +1,6 @@
-﻿Google Voice daily SMS ping (Docker on OpenMediaVault)
+﻿Google Voice quarterly SMS ping (Docker on OpenMediaVault)
 
-Keeps your Google Voice number active by calling Boca Tennis Ladder on a schedule (default twice daily):
+Keeps your Google Voice number active by calling Boca Tennis Ladder on a quarterly schedule:
   GET https://www.bocatennisladder.com/api/sms/ping
   Header: X-Sms-Ping-Key (from .env SMS_PING_API_KEY)
 
@@ -18,8 +18,8 @@ OMV setup:
   4. CLI test: docker compose run --rm -e RUN_PING_NOW=1 google-voice-ping
      (one-shot; no web UI in that mode)
 
-Schedule: RUN_AT=13:00,19:00 (1pm and 7pm Eastern by default; comma-separated HH:MM), TZ=America/New_York.
-Later you can switch to fewer runs (e.g. quarterly) by changing RUN_AT or replacing the scheduler logic.
+Schedule (TZ=America/New_York): QUARTERLY_MONTHS=1,4,7,10, QUARTERLY_DAY_OF_MONTH=1, RUN_AT=13:00
+  (Jan 1, Apr 1, Jul 1, Oct 1 at that time; multiple RUN_AT times allowed). Update .env on Network-Share and recreate.
 Polls every 10s for the next wall-clock minute.
 Retries: SMS_PING_MAX_ATTEMPTS=3, SMS_PING_RETRY_DELAY_MS=60000
 
@@ -38,6 +38,7 @@ GitHub / GHCR (OMV pulls linux/arm64):
   3. Actions workflow .github/workflows/docker-publish.yml builds on push to main.
   4. GitHub → Packages → text-eric-google-quarterly → Package settings → set Visibility Public
      (or docker login ghcr.io on the NAS for a private package).
-  5. On OMV: one folder with .env + docker-compose.omv.yml; run compose from that folder (env_file: .env).
+  5. On OMV: put .env on Network-Share (e.g. Z:\\text-eric-google-quarterly\\.env). In Services → Compose,
+     use docker-compose.omv.yml with absolute env_file path (same pattern as el-tennis-booker).
 
 Image: ghcr.io/elubin/text-eric-google-quarterly:latest (linux/arm64 from GitHub Actions)

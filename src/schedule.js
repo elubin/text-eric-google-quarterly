@@ -1,5 +1,31 @@
 const TICK_MS = 10_000;
 
+export function parseQuarterlyMonths(text) {
+  const raw = String(text ?? process.env.QUARTERLY_MONTHS ?? "1,4,7,10").trim();
+  const months = raw
+    .split(/[,;]+/)
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isInteger(n));
+  if (months.length === 0) {
+    throw new Error("QUARTERLY_MONTHS must list one or more month numbers (1-12).");
+  }
+  for (const m of months) {
+    if (m < 1 || m > 12) {
+      throw new Error(`QUARTERLY_MONTHS invalid month ${m}.`);
+    }
+  }
+  return [...new Set(months)].sort((a, b) => a - b);
+}
+
+export function parseQuarterlyDayOfMonth(text) {
+  const raw = String(text ?? process.env.QUARTERLY_DAY_OF_MONTH ?? "1").trim();
+  const day = Number(raw);
+  if (!Number.isInteger(day) || day < 1 || day > 31) {
+    throw new Error(`QUARTERLY_DAY_OF_MONTH must be 1-31 (got "${raw}").`);
+  }
+  return day;
+}
+
 function parseSingleRunAt(part) {
   const raw = String(part).trim();
   const match = raw.match(/^(\d{1,2}):(\d{2})$/);
@@ -17,9 +43,9 @@ function parseSingleRunAt(part) {
   return { hour, minute };
 }
 
-/** One or more local times per day (comma/semicolon/space separated). */
+/** Clock times on each scheduled calendar day (comma-separated). */
 export function parseRunTimes(text) {
-  const raw = String(text ?? process.env.RUN_AT ?? "13:00,19:00").trim();
+  const raw = String(text ?? process.env.RUN_AT ?? "13:00").trim();
   const parts = raw.split(/[,;]+/).map((s) => s.trim()).filter(Boolean);
   if (parts.length === 0) {
     throw new Error("RUN_AT must include at least one HH:MM time.");
@@ -35,11 +61,6 @@ export function parseRunTimes(text) {
   }
   times.sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
   return times;
-}
-
-/** @deprecated use parseRunTimes; returns first time only */
-export function parseRunAt(text) {
-  return parseRunTimes(text)[0];
 }
 
 export function scheduleTimeZone() {
@@ -118,27 +139,8 @@ function calendarDayAfter(clock, timeZone) {
   };
 }
 
-export function computeNextRun(times, timeZone = scheduleTimeZone()) {
-  const list = Array.isArray(times) ? times : [times];
-  const now = wallClockInZone(timeZone);
-  const nowMin = minutesOfDay(now.hour, now.minute);
-  let best = null;
-
-  for (const { hour, minute } of list) {
-    const targetMin = minutesOfDay(hour, minute);
-    const isToday = targetMin > nowMin;
-    const delta = isToday ? targetMin - nowMin : 24 * 60 - nowMin + targetMin;
-    const date = isToday ? now : calendarDayAfter(now, timeZone);
-    if (!best || delta < best.delta) {
-      best = { ...date, hour, minute, delta, isToday };
-    }
-  }
-
-  const utcMs = zonedWallTimeToUtcMs(
-    { year: best.year, month: best.month, day: best.day, hour: best.hour, minute: best.minute },
-    timeZone,
-  );
-  const label = new Intl.DateTimeFormat("en-US", {
+function formatRunLabel(utcMs, timeZone) {
+  return new Intl.DateTimeFormat("en-US", {
     timeZone,
     weekday: "long",
     month: "long",
@@ -148,15 +150,66 @@ export function computeNextRun(times, timeZone = scheduleTimeZone()) {
     minute: "2-digit",
     timeZoneName: "short",
   }).format(new Date(utcMs));
+}
 
+function runInstantToFields(utcMs, timeZone) {
+  const parts = wallPartsFromInstant(utcMs, timeZone);
+  const year = pickPart(parts, "year");
+  const month = pickPart(parts, "month");
+  const day = pickPart(parts, "day");
+  const hour = pickPart(parts, "hour");
+  const minute = pickPart(parts, "minute");
   return {
     utcMs,
     iso: new Date(utcMs).toISOString(),
-    localTime: formatHm(best.hour, best.minute),
-    localDate: `${best.year}-${pad2(best.month)}-${pad2(best.day)}`,
-    label,
-    phrase: `${best.isToday ? "today" : "tomorrow"} at ${formatHm(best.hour, best.minute)} (${timeZone})`,
+    localTime: formatHm(hour, minute),
+    localDate: `${year}-${pad2(month)}-${pad2(day)}`,
+    label: formatRunLabel(utcMs, timeZone),
+    year,
+    month,
+    day,
+    hour,
+    minute,
   };
+}
+
+export function computeNextRun(
+  times,
+  months,
+  dayOfMonth,
+  timeZone = scheduleTimeZone(),
+) {
+  const list = Array.isArray(times) ? times : [times];
+  const monthSet = new Set(months);
+  const nowMs = Date.now();
+  let clock = wallClockInZone(timeZone);
+
+  for (let i = 0; i < 500; i++) {
+    if (monthSet.has(clock.month) && clock.day === dayOfMonth) {
+      for (const { hour, minute } of list) {
+        const utcMs = zonedWallTimeToUtcMs(
+          { year: clock.year, month: clock.month, day: clock.day, hour, minute },
+          timeZone,
+        );
+        if (utcMs > nowMs) {
+          const fields = runInstantToFields(utcMs, timeZone);
+          return {
+            ...fields,
+            phrase: `${fields.label} (${timeZone})`,
+          };
+        }
+      }
+    }
+    clock = calendarDayAfter(clock, timeZone);
+  }
+  throw new Error("Could not find next scheduled run within search window.");
+}
+
+function isRunDue(now, months, dayOfMonth, times) {
+  if (!months.includes(now.month) || now.day !== dayOfMonth) {
+    return false;
+  }
+  return times.some((t) => t.hour === now.hour && t.minute === now.minute);
 }
 
 function pad2(n) {
@@ -171,58 +224,65 @@ function minuteKey(clock) {
   return `${clock.year}-${clock.month}-${clock.day}T${formatHm(clock.hour, clock.minute)}`;
 }
 
-function minutesOfDay(hour, minute) {
-  return hour * 60 + minute;
-}
-
-export function nextRunPhrase(times, timeZone) {
-  const list = Array.isArray(times) ? times : [times];
-  const now = wallClockInZone(timeZone);
-  const nowMin = minutesOfDay(now.hour, now.minute);
-  let best = null;
-
-  for (const { hour, minute } of list) {
-    const targetMin = minutesOfDay(hour, minute);
-    const isToday = targetMin > nowMin;
-    const delta = isToday ? targetMin - nowMin : 24 * 60 - nowMin + targetMin;
-    if (!best || delta < best.delta) {
-      best = { hour, minute, isToday, delta };
-    }
-  }
-
-  const at = formatHm(best.hour, best.minute);
-  const when = best.isToday ? "today" : "tomorrow";
-  return `${when} at ${at} (${timeZone})`;
-}
-
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function startDailySchedule(onDailyRun) {
+const MONTH_NAMES = [
+  "",
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export async function startSchedule(onRun) {
   const timeZone = scheduleTimeZone();
   const times = parseRunTimes();
+  const months = parseQuarterlyMonths();
+  const dayOfMonth = parseQuarterlyDayOfMonth();
   let lastRunKey = "";
   for (;;) {
     const now = wallClockInZone(timeZone);
     const key = minuteKey(now);
-    const due = times.some((t) => t.hour === now.hour && t.minute === now.minute);
-    if (due && lastRunKey !== key) {
+    if (isRunDue(now, months, dayOfMonth, times) && lastRunKey !== key) {
       lastRunKey = key;
-      await onDailyRun(key);
+      await onRun(key);
     }
     await sleep(TICK_MS);
   }
 }
 
+/** @deprecated use startSchedule */
+export async function startDailySchedule(onRun) {
+  return startSchedule(onRun);
+}
+
 export function describeSchedule() {
   const timeZone = scheduleTimeZone();
   const times = parseRunTimes();
-  const next = computeNextRun(times, timeZone);
+  const months = parseQuarterlyMonths();
+  const dayOfMonth = parseQuarterlyDayOfMonth();
+  const runAt = times.map(({ hour, minute }) => formatHm(hour, minute)).join(", ");
+  const monthLabel = months.map((m) => MONTH_NAMES[m]).join(", ");
+  const next = computeNextRun(times, months, dayOfMonth, timeZone);
+  const scheduleSummary = `Quarterly on day ${dayOfMonth} of ${monthLabel} at ${runAt}`;
+
   return {
     timeZone,
-    dailyAt: times.map(({ hour, minute }) => formatHm(hour, minute)).join(", "),
+    scheduleSummary,
+    runAt,
     times,
+    quarterlyMonths: months,
+    quarterlyDayOfMonth: dayOfMonth,
     nextRun: next.phrase,
     nextRunLabel: next.label,
     nextRunIso: next.iso,

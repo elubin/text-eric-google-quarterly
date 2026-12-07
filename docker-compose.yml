@@ -6,7 +6,9 @@
       - .env
     environment:
       TZ: America/New_York
-      RUN_AT: "${RUN_AT:-13:00,19:00}"
+      QUARTERLY_MONTHS: "${QUARTERLY_MONTHS:-1,4,7,10}"
+      QUARTERLY_DAY_OF_MONTH: "${QUARTERLY_DAY_OF_MONTH:-1}"
+      RUN_AT: "${RUN_AT:-13:00}"
       WEB_PORT: "${WEB_PORT:-8891}"
     ports:
       - "${WEB_PORT:-8891}:${WEB_PORT:-8891}"

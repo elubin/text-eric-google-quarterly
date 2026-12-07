@@ -40,7 +40,8 @@ function statusPayload() {
   const sched = describeSchedule();
   return {
     timeZone: sched.timeZone,
-    dailyAt: sched.dailyAt,
+    scheduleSummary: sched.scheduleSummary,
+    runAt: sched.runAt,
     nextRunPhrase: sched.nextRun,
     nextRunLabel: sched.nextRunLabel,
     nextRunIso: sched.nextRunIso,
@@ -97,7 +98,7 @@ function homePage() {
       const data = await res.json();
       nextLabel.textContent = "Next run: " + data.nextRunLabel;
       scheduleMeta.innerHTML =
-        "Daily at <strong>" + data.dailyAt + "</strong> (" + data.timeZone + ")<br />" +
+        "<strong>" + data.scheduleSummary + "</strong> (" + data.timeZone + ")<br />" +
         "API: <code>" + data.smsPingUrl + "</code>";
       updated.textContent = "Status refreshed " + new Date(data.serverTimeIso).toLocaleString();
     }
