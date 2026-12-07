@@ -11,8 +11,8 @@ function webEnabled() {
 }
 
 function webPort() {
-  const n = Number(process.env.WEB_PORT || "8787");
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 8787;
+  const n = Number(process.env.WEB_PORT || "8891");
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 8891;
 }
 
 function pingUrl() {

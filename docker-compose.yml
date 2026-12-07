@@ -7,8 +7,8 @@
     environment:
       TZ: America/New_York
       RUN_AT: "${RUN_AT:-13:00,19:00}"
-      WEB_PORT: "${WEB_PORT:-8787}"
+      WEB_PORT: "${WEB_PORT:-8891}"
     ports:
-      - "${WEB_PORT:-8787}:${WEB_PORT:-8787}"
+      - "${WEB_PORT:-8891}:${WEB_PORT:-8891}"
     restart: unless-stopped
 
