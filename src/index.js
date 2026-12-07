@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { startDailySchedule, describeSchedule } from "./schedule.js";
 import { runWithRetries } from "./run-daily-ping.js";
 import { log, logSection } from "./logger.js";
+import { startWebServer } from "./web.js";
 
 function requireApiKey() {
   const key = String(process.env.SMS_PING_API_KEY || "").trim();
@@ -37,7 +38,9 @@ async function main() {
     return;
   }
 
-  log(`Next run: ${sched.nextRun}. Polling every 10s.`);
+  startWebServer();
+
+  log(`Next run: ${sched.nextRunLabel} (${sched.nextRun}). Polling every 10s.`);
   await startDailySchedule(runDailyJob);
 }
 

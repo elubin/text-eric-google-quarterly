@@ -46,8 +46,8 @@ export function scheduleTimeZone() {
   return String(process.env.TZ || "America/New_York").trim() || "America/New_York";
 }
 
-function wallClockInZone(timeZone) {
-  const parts = new Intl.DateTimeFormat("en-US", {
+function wallPartsFromInstant(ms, timeZone) {
+  return new Intl.DateTimeFormat("en-US", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -56,14 +56,106 @@ function wallClockInZone(timeZone) {
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(new Date());
-  const pick = (type) => Number(parts.find((p) => p.type === type)?.value);
+  }).formatToParts(new Date(ms));
+}
+
+function pickPart(parts, type) {
+  return Number(parts.find((p) => p.type === type)?.value);
+}
+
+function wallClockInZone(timeZone) {
+  const parts = wallPartsFromInstant(Date.now(), timeZone);
   return {
-    year: pick("year"),
-    month: pick("month"),
-    day: pick("day"),
-    hour: pick("hour"),
-    minute: pick("minute"),
+    year: pickPart(parts, "year"),
+    month: pickPart(parts, "month"),
+    day: pickPart(parts, "day"),
+    hour: pickPart(parts, "hour"),
+    minute: pickPart(parts, "minute"),
+  };
+}
+
+export function zonedWallTimeToUtcMs({ year, month, day, hour, minute }, timeZone) {
+  let utc = Date.UTC(year, month - 1, day, hour, minute, 0);
+  for (let i = 0; i < 8; i++) {
+    const parts = wallPartsFromInstant(utc, timeZone);
+    const w = {
+      year: pickPart(parts, "year"),
+      month: pickPart(parts, "month"),
+      day: pickPart(parts, "day"),
+      hour: pickPart(parts, "hour"),
+      minute: pickPart(parts, "minute"),
+    };
+    if (
+      w.year === year &&
+      w.month === month &&
+      w.day === day &&
+      w.hour === hour &&
+      w.minute === minute
+    ) {
+      return utc;
+    }
+    const diffMin =
+      (year - w.year) * 525_600 +
+      (month - w.month) * 43_200 +
+      (day - w.day) * 1_440 +
+      (hour - w.hour) * 60 +
+      (minute - w.minute);
+    utc += diffMin * 60_000;
+  }
+  return utc;
+}
+
+function calendarDayAfter(clock, timeZone) {
+  const noon = zonedWallTimeToUtcMs(
+    { year: clock.year, month: clock.month, day: clock.day, hour: 12, minute: 0 },
+    timeZone,
+  );
+  const parts = wallPartsFromInstant(noon + 86_400_000, timeZone);
+  return {
+    year: pickPart(parts, "year"),
+    month: pickPart(parts, "month"),
+    day: pickPart(parts, "day"),
+  };
+}
+
+export function computeNextRun(times, timeZone = scheduleTimeZone()) {
+  const list = Array.isArray(times) ? times : [times];
+  const now = wallClockInZone(timeZone);
+  const nowMin = minutesOfDay(now.hour, now.minute);
+  let best = null;
+
+  for (const { hour, minute } of list) {
+    const targetMin = minutesOfDay(hour, minute);
+    const isToday = targetMin > nowMin;
+    const delta = isToday ? targetMin - nowMin : 24 * 60 - nowMin + targetMin;
+    const date = isToday ? now : calendarDayAfter(now, timeZone);
+    if (!best || delta < best.delta) {
+      best = { ...date, hour, minute, delta, isToday };
+    }
+  }
+
+  const utcMs = zonedWallTimeToUtcMs(
+    { year: best.year, month: best.month, day: best.day, hour: best.hour, minute: best.minute },
+    timeZone,
+  );
+  const label = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(new Date(utcMs));
+
+  return {
+    utcMs,
+    iso: new Date(utcMs).toISOString(),
+    localTime: formatHm(best.hour, best.minute),
+    localDate: `${best.year}-${pad2(best.month)}-${pad2(best.day)}`,
+    label,
+    phrase: `${best.isToday ? "today" : "tomorrow"} at ${formatHm(best.hour, best.minute)} (${timeZone})`,
   };
 }
 
@@ -126,10 +218,15 @@ export async function startDailySchedule(onDailyRun) {
 export function describeSchedule() {
   const timeZone = scheduleTimeZone();
   const times = parseRunTimes();
+  const next = computeNextRun(times, timeZone);
   return {
     timeZone,
     dailyAt: times.map(({ hour, minute }) => formatHm(hour, minute)).join(", "),
     times,
-    nextRun: nextRunPhrase(times, timeZone),
+    nextRun: next.phrase,
+    nextRunLabel: next.label,
+    nextRunIso: next.iso,
+    nextRunLocalDate: next.localDate,
+    nextRunLocalTime: next.localTime,
   };
 }

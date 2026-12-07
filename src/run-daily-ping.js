@@ -19,6 +19,12 @@ function apiKeyFromEnv() {
   return String(process.env.SMS_PING_API_KEY || "").trim();
 }
 
+/** Single GET to the API (no retries) — used by the web UI test button. */
+export async function runManualPingOnce() {
+  const apiKey = apiKeyFromEnv();
+  return pingSmsOnce({ apiKey });
+}
+
 export async function runWithRetries() {
   const apiKey = apiKeyFromEnv();
   const attempts = maxAttempts();

@@ -8,5 +8,8 @@ services:
     environment:
       - TZ=America/New_York
       - RUN_AT=13:00,19:00
+      - WEB_PORT=8787
+    ports:
+      - "8787:8787"
     restart: unless-stopped
 

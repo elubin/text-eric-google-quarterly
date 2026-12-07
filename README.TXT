@@ -8,11 +8,15 @@ Azure (App Service TennisLadder — the Windows site behind www.bocatennisladder
   SmsPing__ApiKey = same value as SMS_PING_API_KEY
   Publish with profile "TennisLadder - Zip Deploy" (not only tennisladderlinux) until custom domain moves.
 
+Web UI (status + manual test): http://<NAS-IP>:8787/
+  Shows next scheduled run and a "Test ping now" button (one API call, no retries).
+
 OMV setup:
   1. Copy .env.example to .env and set SMS_PING_API_KEY
   2. docker compose build && docker compose up -d
-  3. Test immediately: docker compose run --rm -e RUN_PING_NOW=1 google-voice-ping
-     or: npm run ping-now
+  3. Open http://<NAS-IP>:8787/ or test via UI button
+  4. CLI test: docker compose run --rm -e RUN_PING_NOW=1 google-voice-ping
+     (one-shot; no web UI in that mode)
 
 Schedule: RUN_AT=13:00,19:00 (1pm and 7pm Eastern by default; comma-separated HH:MM), TZ=America/New_York.
 Later you can switch to fewer runs (e.g. quarterly) by changing RUN_AT or replacing the scheduler logic.
