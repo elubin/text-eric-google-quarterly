@@ -38,6 +38,6 @@ GitHub / GHCR (OMV pulls linux/arm64):
   3. Actions workflow .github/workflows/docker-publish.yml builds on push to main.
   4. GitHub → Packages → text-eric-google-quarterly → Package settings → set Visibility Public
      (or docker login ghcr.io on the NAS for a private package).
-  5. On OMV: copy .env, use docker-compose.omv.yml, docker compose pull && up -d.
+  5. On OMV: one folder with .env + docker-compose.omv.yml; run compose from that folder (env_file: .env).
 
 Image: ghcr.io/elubin/text-eric-google-quarterly:latest (linux/arm64 from GitHub Actions)
