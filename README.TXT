@@ -23,6 +23,15 @@ Later you can switch to fewer runs (e.g. quarterly) by changing RUN_AT or replac
 Polls every 10s for the next wall-clock minute.
 Retries: SMS_PING_MAX_ATTEMPTS=3, SMS_PING_RETRY_DELAY_MS=60000
 
+Secrets (not in the public Docker image):
+  NAS .env: SMS_PING_API_KEY (matches Azure SmsPing__ApiKey)
+  Azure App Settings only (not in git): SmsPing__FromE164, SmsPing__ToE164, optional SmsPing__MessageBody,
+    Twilio__AccountSid, Twilio__AuthToken
+
+Public GHCR image is OK if .env stays on the NAS and phone numbers live in Azure only.
+  Do not port-forward port 8891 to the internet; keep the UI on your home LAN.
+  Use a long random SMS_PING_API_KEY.
+
 GitHub / GHCR (OMV pulls linux/arm64):
   1. Create repo text-eric-google-quarterly on GitHub (private is fine).
   2. git init, commit, push branch main.
